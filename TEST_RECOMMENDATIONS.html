@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test AI Recommendations</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+        .error {
+            color: #f44336;
+            background: #ffebee;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            color: #4CAF50;
+            background: #e8f5e9;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .result {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .product-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 10px;
+            background: white;
+        }
+        .product-card img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+        .product-card h4 {
+            margin: 10px 0 5px 0;
+            font-size: 14px;
+        }
+        .product-card .price {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🤖 AI Recommendation Engine Test</h1>
+    <p>Test all AI recommendation endpoints to verify they're working correctly.</p>
+
+    <!-- Test 1: Trending Products -->
+    <div class="test-section">
+        <h2>1. 🔥 Trending Products</h2>
+        <p>Get the most popular products based on recent orders</p>
+        <button onclick="testTrending()">Test Trending API</button>
+        <div id="trending-result"></div>
+    </div>
+
+    <!-- Test 2: Personalized Recommendations -->
+    <div class="test-section">
+        <h2>2. 💎 Personalized Recommendations</h2>
+        <p>Get recommendations based on customer's purchase history</p>
+        <label>Customer ID: <input type="number" id="customer-id" value="1" min="1"></label>
+        <button onclick="testPersonalized()">Test Personalized API</button>
+        <div id="personalized-result"></div>
+    </div>
+
+    <!-- Test 3: Similar Products -->
+    <div class="test-section">
+        <h2>3. ✨ Similar Products</h2>
+        <p>Get products similar to a specific product (content-based filtering)</p>
+        <label>Product ID: <input type="number" id="similar-product-id" value="1" min="1"></label>
+        <button onclick="testSimilar()">Test Similar API</button>
+        <div id="similar-result"></div>
+    </div>
+
+    <!-- Test 4: Bought Together -->
+    <div class="test-section">
+        <h2>4. 🛒 Frequently Bought Together</h2>
+        <p>Get products that are frequently bought with a specific product</p>
+        <label>Product ID: <input type="number" id="bought-product-id" value="1" min="1"></label>
+        <button onclick="testBoughtTogether()">Test Bought Together API</button>
+        <div id="bought-result"></div>
+    </div>
+
+    <!-- Test 5: Collaborative Filtering -->
+    <div class="test-section">
+        <h2>5. 👥 Collaborative Filtering</h2>
+        <p>Get recommendations based on similar customers' preferences</p>
+        <label>Customer ID: <input type="number" id="collab-customer-id" value="1" min="1"></label>
+        <button onclick="testCollaborative()">Test Collaborative API</button>
+        <div id="collaborative-result"></div>
+    </div>
+
+    <!-- Test 6: Smart Search -->
+    <div class="test-section">
+        <h2>6. 🔍 Smart Search</h2>
+        <p>AI-powered search with intelligent ranking</p>
+        <label>Search Query: <input type="text" id="search-query" value="phone" placeholder="e.g., phone, laptop"></label>
+        <button onclick="testSmartSearch()">Test Smart Search API</button>
+        <div id="search-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+
+        function showLoading(elementId) {
+            document.getElementById(elementId).innerHTML = '<p class="loading">⏳ Loading...</p>';
+        }
+
+        function showError(elementId, error) {
+            const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
+            document.getElementById(elementId).innerHTML = `
+                <div class="error">
+                    <strong>❌ Error:</strong> ${errorMsg}
+                </div>
+                <div class="result">
+                    <pre>${JSON.stringify(error.response?.data || error, null, 2)}</pre>
+                </div>
+            `;
+        }
+
+        function showSuccess(elementId, data, count) {
+            const products = data.recommendations || data.results || [];
+            let html = `
+                <div class="success">
+                    <strong>✅ Success!</strong> Found ${products.length} products
+                </div>
+            `;
+
+            if (products.length > 0) {
+                html += '<div class="product-grid">';
+                products.forEach(product => {
+                    const price = parseFloat(product.price || 0).toFixed(2);
+                    const formattedPrice = new Intl.NumberFormat('en-IN', {
+                        style: 'currency',
+                        currency: 'INR',
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    }).format(price);
+
+                    html += `
+                        <div class="product-card">
+                            <img src="${product.image_url || 'https://via.placeholder.com/200'}" 
+                                 alt="${product.product_name}"
+                                 onerror="this.src='https://via.placeholder.com/200'">
+                            <h4>${product.product_name}</h4>
+                            <div class="price">${formattedPrice}</div>
+                            <small>${product.brand || ''} ${product.category || ''}</small>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            html += `
+                <div class="result">
+                    <h4>📊 Full Response:</h4>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                </div>
+            `;
+
+            document.getElementById(elementId).innerHTML = html;
+        }
+
+        async function testTrending() {
+            const resultId = 'trending-result';
+            showLoading(resultId);
+            try {
+                const response = await fetch(`${API_BASE}/recommendations/trending?limit=8`);
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        async function testPersonalized() {
+            const customerId = document.getElementById('customer-id').value;
+            const resultId = 'personalized-result';
+            showLoading(resultId);
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch(`${API_BASE}/recommendations/personalized/${customerId}?limit=6`, {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        async function testSimilar() {
+            const productId = document.getElementById('similar-product-id').value;
+            const resultId = 'similar-result';
+            showLoading(resultId);
+            try {
+                const response = await fetch(`${API_BASE}/recommendations/similar/${productId}?limit=6`);
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        async function testBoughtTogether() {
+            const productId = document.getElementById('bought-product-id').value;
+            const resultId = 'bought-result';
+            showLoading(resultId);
+            try {
+                const response = await fetch(`${API_BASE}/recommendations/bought-together/${productId}?limit=5`);
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        async function testCollaborative() {
+            const customerId = document.getElementById('collab-customer-id').value;
+            const resultId = 'collaborative-result';
+            showLoading(resultId);
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch(`${API_BASE}/recommendations/collaborative/${customerId}?limit=6`, {
+                    headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        async function testSmartSearch() {
+            const query = document.getElementById('search-query').value;
+            const resultId = 'search-result';
+            showLoading(resultId);
+            try {
+                const response = await fetch(`${API_BASE}/recommendations/smart-search?q=${encodeURIComponent(query)}&limit=8`);
+                const data = await response.json();
+                if (response.ok) {
+                    showSuccess(resultId, data);
+                } else {
+                    throw new Error(data.error || 'API request failed');
+                }
+            } catch (error) {
+                showError(resultId, error);
+            }
+        }
+
+        // Auto-test trending on page load
+        window.addEventListener('load', () => {
+            console.log('🤖 AI Recommendation Test Page Loaded');
+            console.log('📡 API Base URL:', API_BASE);
+            testTrending();
+        });
+    </script>
+</body>
+</html>
